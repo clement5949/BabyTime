@@ -10,6 +10,7 @@
   --probiotic: #2E7D5B; --probiotic-t: #DDEFE5;
   --spray: #6A58C9; --spray-t: #E6E1F7;
   --diaper: #A8721A; --diaper-t: #F6EBD0; --diaper-ink: #fff;
+  --vitd: #B8860B; --vitd-t: #FAEFC8;
   --r: 20px; --gap: 16px;
 }
 @media (prefers-color-scheme: dark) {
@@ -25,6 +26,7 @@
     --probiotic: #5FBF92; --probiotic-t: #1B3A2C;
     --spray: #A89BF0; --spray-t: #2A2540;
     --diaper: #E0B15C; --diaper-t: #382E17; --diaper-ink: #1A1408;
+    --vitd: #F2C14E; --vitd-t: #3A2F10;
   }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -91,6 +93,12 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .k-probiotic { background: var(--probiotic-t); color: var(--probiotic); }
 .k-spray { background: var(--spray-t); color: var(--spray); }
 .k-diaper { background: var(--diaper-t); color: var(--diaper); }
+.k-vitd { background: var(--vitd-t); color: var(--vitd); }
+.item.static { cursor: default; }
+.hintpill { color: var(--muted); font-size: 13px; text-align: right; max-width: 38%; }
+.pill.ok { background: var(--vitd-t); color: var(--vitd); font-weight: 700; }
+.ctog.vitd.on { border-color: var(--vitd); background: var(--vitd-t); color: var(--vitd); }
+.ctog.vitd.on::before { background: var(--vitd); border-color: var(--vitd); color: var(--diaper-ink); }
 .dhead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .dhead b { display: block; font-size: 16px; } .dhead .sub { display: block; color: var(--muted); font-size: 13px; margin-top: 1px; }
 .dhead .sub.lp { color: var(--ink); font-weight: 600; }

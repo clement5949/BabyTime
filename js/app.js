@@ -15,6 +15,7 @@ const ICONS = {
   weight: '<rect x="3.5" y="4" width="17" height="16" rx="4.5"/><path d="M8.5 10.5a3.5 3.5 0 0 1 7 0"/><path d="M12 10.5l1.8-1.8"/>',
   probiotic: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
   spray: '<path d="M8 21v-8h6v8z"/><path d="M9 13V9h4v4"/><path d="M10.5 9V6h1v3"/><path d="M15.5 5.5h3M15.5 8l2.5 1M15.5 3l2.5-1"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>',
   diaper: '<path d="M3.5 6h17v4.5c0 4-3.5 7.5-8.5 7.5S3.5 14.5 3.5 10.5z"/><path d="M8 6v3M16 6v3"/>',
   home: '<path d="M3.5 11 12 4l8.5 7v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>',
   history: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
@@ -26,7 +27,7 @@ const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]
 // ───────────────────────── entry types ─────────────────────────
 // To add a new thing to track later: add an entry here + a form in sheetHTML().
 const TYPES = {
-  feed: { cls: "k-feed", icon: "feed", title: (l) => (l.kind === "formula" ? t("formula") : t("breastMilk")), value: (l) => `${l.ml} ml` },
+  feed: { cls: "k-feed", icon: "feed", title: (l) => (l.kind === "formula" ? t("formula") : t("breastMilk")), value: (l) => `${l.ml} ml`, extra: (l) => (l.vitd ? t("vitD") : "") },
   pump: { cls: "k-pump", icon: "pump", title: () => t("pumpEntry"), value: (l) => `${l.ml} ml` },
   temp: { cls: "k-temp", icon: "temp", title: () => t("temp"), value: (l) => `${Number(l.c).toFixed(1)} °C` },
   weight: { cls: "k-weight", icon: "weight", title: () => t("weight"), value: (l) => `${Number(l.kg).toFixed(2)} kg` },
@@ -432,6 +433,17 @@ function careList() {
   }).join("");
 }
 
+function vitdRow() {
+  const d0 = startOfDay(Date.now());
+  const last = S.logs.find((l) => l.type === "feed" && l.vitd && l.ts >= d0);
+  const sub = last ? t("vitdGiven", { t: timeStr(last.ts) }) : t("vitdNot");
+  return `<div class="item static${last ? " done" : ""}">
+    <span class="ico k-vitd">${svg("sun")}</span>
+    <span class="main"><span class="ttl">${t("vitD")}</span><span class="sub">${esc(sub)}</span></span>
+    ${last ? `<span class="pill ok">✓</span>` : `<span class="hintpill">${t("vitdHow")}</span>`}
+  </div>`;
+}
+
 function diaperCard() {
   const d0 = startOfDay(Date.now());
   const today = S.logs.filter((l) => l.type === "diaper" && l.ts >= d0);
@@ -480,7 +492,7 @@ function homeView() {
       ${budgetCard()}
       <div class="grid2">${tiles}</div>
       ${diaperCard()}
-      <div class="list">${careList()}</div>
+      <div class="list">${careList()}${vitdRow()}</div>
       <div class="grid2">
         <div class="card stat">
           <div class="label">${t("lastFeed")}</div>
@@ -675,6 +687,10 @@ function sheetHTML(type, e = null) {
       <input class="input" name="ml" type="number" inputmode="numeric" min="1" max="1000" step="1" required placeholder="0" value="${e ? esc(e.ml) : last ? esc(last.ml) : ""}" aria-label="${t("amountMl")}">
       <div class="amts">${sug ? `<button type="button" class="chip sug" data-act="amt" data-v="${sug}">${t("suggested", { n: sug })}</button>` : ""}${amts.map((a) => `<button type="button" class="chip" data-act="amt" data-v="${a}">${a}</button>`).join("")}</div>${type === "feed" ? `<div class="hint" id="budget-hint"></div>` : ""}</div>`;
   }
+  if (type === "feed") {
+    const on = !!(e && e.vitd);
+    fields += `<div class="field"><span>${t("vitD")}</span><button type="button" class="ctog vitd${on ? " on" : ""}" data-act="vitd" role="switch" aria-checked="${on}">${t("vitdGivenToggle")}</button><input type="hidden" name="vitd" value="${on ? "1" : ""}"></div>`;
+  }
   if (type === "temp") fields += `<label class="field"><span>${t("tempC")}</span><input class="input" name="c" type="number" inputmode="decimal" min="30" max="45" step="0.1" required placeholder="36.8" value="${e ? esc(e.c) : ""}"></label>`;
   if (type === "weight") fields += `<label class="field"><span>${t("weightKg")}</span><input class="input" name="kg" type="number" inputmode="decimal" min="0.5" max="30" step="0.01" required placeholder="4.50" value="${e ? esc(e.kg) : ""}"></label>`;
   if (type === "diaper") {
@@ -776,7 +792,7 @@ function parseImport(text) {
       const ml = Number(r.ml);
       if (!(ml > 0 && ml <= 1000)) continue;
       o.ml = ml;
-      if (r.type === "feed") o.kind = r.kind === "formula" ? "formula" : "breast";
+      if (r.type === "feed") { o.kind = r.kind === "formula" ? "formula" : "breast"; if (r.vitd) o.vitd = true; }
     } else if (r.type === "temp") {
       const c = Number(r.c);
       if (!(c >= 30 && c <= 45)) continue;
@@ -833,6 +849,7 @@ function doSave(f) {
   const log = { type, ts };
   if (!editId) log.by = myName();
   if (type === "feed") { log.kind = fd.get("kind") === "formula" ? "formula" : "breast"; log.ml = Number(fd.get("ml")); }
+  if (type === "feed") { if (editId) log.vitd = !!fd.get("vitd"); else if (fd.get("vitd")) log.vitd = true; }
   if (type === "pump") log.ml = Number(fd.get("ml"));
   if (type === "temp") log.c = Number(fd.get("c"));
   if (type === "weight") log.kg = Number(fd.get("kg"));
@@ -916,6 +933,11 @@ document.addEventListener("click", (e) => {
     case "tips": tipsSheet(); break;
     case "quick": quickLog(v); break;
     case "diaper": logDiaper(v); break;
+    case "vitd": {
+      const on = !el.classList.contains("on");
+      el.classList.toggle("on", on); el.setAttribute("aria-checked", on);
+      $("#sheet-form input[name=vitd]").value = on ? "1" : ""; break;
+    }
     case "cream":
       S.cream = { ...S.cream, [v]: !S.cream[v] };
       localStorage.setItem("bt_cream", JSON.stringify(S.cream));
