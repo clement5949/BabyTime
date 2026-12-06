@@ -78,7 +78,6 @@ const dayLabel = (ts) => {
   return new Date(ts).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
 };
 const whenStr = (ts) => (startOfDay(ts) === startOfDay(Date.now()) ? timeStr(ts) : `${dayLabel(ts)} ${timeStr(ts)}`);
-const byName = (e) => String(e || "").split("@")[0];
 const myName = () => localStorage.getItem("bt_me") || "";
 
 // Private link = the app address + #k=<secret code>. The code is the key to the data.
@@ -289,7 +288,7 @@ function logRow(l) {
   const T = TYPES[l.type];
   if (!T) return "";
   const high = l.type === "temp" && Number(l.c) >= HIGH_TEMP ? `<span class="badge">${t("high")}</span>` : "";
-  const sub = [whenStr(l.ts), byName(l.by), T.extra ? T.extra(l) : "", l.note].filter(Boolean).join(" · ");
+  const sub = [whenStr(l.ts), T.extra ? T.extra(l) : "", l.note].filter(Boolean).join(" · ");
   return `<button class="item" data-act="entry" data-id="${esc(l.id)}">
     <span class="ico ${T.cls}">${svg(T.icon)}</span>
     <span class="main"><span class="ttl">${esc(T.title(l))}${high}</span><span class="sub">${esc(sub)}</span></span>
@@ -736,7 +735,7 @@ function entrySheet(id) {
   const l = S.logs.find((x) => x.id === id);
   if (!l || !TYPES[l.type]) return;
   const T = TYPES[l.type];
-  const rows = [[whenStr(l.ts), ""], [byName(l.by), ""], [T.extra ? T.extra(l) : "", ""], [l.note || "", ""]].filter((r) => r[0]);
+  const rows = [[whenStr(l.ts), ""], [T.extra ? T.extra(l) : "", ""], [l.note || "", ""]].filter((r) => r[0]);
   $("#sheet-root").innerHTML = `<div class="backdrop" data-act="close"></div>
     <div class="sheet">
       <div class="grab"></div>
