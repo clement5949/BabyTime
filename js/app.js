@@ -27,7 +27,12 @@ const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]
 // ───────────────────────── entry types ─────────────────────────
 // To add a new thing to track later: add an entry here + a form in sheetHTML().
 const TYPES = {
-  feed: { cls: "k-feed", icon: "feed", title: (l) => (l.kind === "formula" ? t("formula") : t("breastMilk")), value: (l) => `${l.ml} ml`, extra: (l) => (l.vitd ? t("vitD") : "") },
+  feed: {
+    cls: "k-feed", icon: "feed",
+    title: (l) => (l.kind === "direct" ? t("directFeed") : l.kind === "formula" ? t("formula") : t("breastMilk")),
+    value: (l) => (l.kind === "direct" ? (l.min ? `${l.min} min` : t("directShort")) : `${l.ml} ml`),
+    extra: (l) => [l.kind === "direct" && l.side ? t("side_" + l.side) : "", l.kind === "direct" && l.ml ? t("estMl", { n: l.ml }) : "", l.vitd ? t("vitD") : ""].filter(Boolean).join(" · "),
+  },
   pump: { cls: "k-pump", icon: "pump", title: () => t("pumpEntry"), value: (l) => `${l.ml} ml` },
   temp: { cls: "k-temp", icon: "temp", title: () => t("temp"), value: (l) => `${Number(l.c).toFixed(1)} °C` },
   weight: { cls: "k-weight", icon: "weight", title: () => t("weight"), value: (l) => `${Number(l.kg).toFixed(2)} kg` },
@@ -395,6 +400,14 @@ function tipsSheet() {
     </div>`;
 }
 
+function directLine() {
+  const d0 = startOfDay(Date.now());
+  const ds = S.logs.filter((l) => l.type === "feed" && l.kind === "direct" && l.ts >= d0);
+  if (!ds.length) return "";
+  const mins = ds.reduce((s, l) => s + (Number(l.min) || 0), 0);
+  return `<div class="meta" style="margin-top:10px">${t("directToday", { n: ds.length, m: mins })}</div>`;
+}
+
 function budgetCard() {
   const used = usedOn(Date.now()), info = limitInfo();
   if (!info) {
@@ -414,6 +427,7 @@ function budgetCard() {
     <div class="big">${used}<small>/ ${info.limit} ml</small></div>
     <div class="bar"><i style="width:${pct}%"></i></div>
     <div class="status">${text}</div>
+    ${directLine()}
     ${planBlock()}
     <div class="meta" style="margin-top:12px">${t("basedOn", { w: info.kg.toFixed(2), k: info.per })}</div>
   </div>`;
@@ -497,7 +511,7 @@ function homeView() {
         <div class="card stat">
           <div class="label">${t("lastFeed")}</div>
           <div class="big" style="font-size:24px">${lf ? dur(Date.now() - lf.ts) || t("justNow") : "—"}</div>
-          <div class="meta">${lf ? `${lf.ml} ml · ${timeStr(lf.ts)}` : t("noFeedYet")}</div>
+          <div class="meta">${lf ? `${TYPES.feed.value(lf)} · ${timeStr(lf.ts)}` : t("noFeedYet")}</div>
           <div class="meta">${t("feedsCount", { n: feeds.length })}</div>
         </div>
         <div class="card stat">
@@ -673,18 +687,24 @@ function amtChips(type, fallback) {
 
 function sheetHTML(type, e = null) {
   const T = TYPES[type];
-  const last = lastOf(type);
+  const last = S.logs.find((l) => l.type === type && Number(l.ml) > 0 && l.kind !== "direct");
   const pl = type === "feed" ? planInfo() : null;
   const sug = pl && pl.amount > 0 ? pl.amount : 0;
   let fields = "";
   if (type === "feed") {
-    const fk = e && e.kind === "formula" ? "formula" : "breast";
-    fields += `<div class="seg"><button type="button" class="${fk === "breast" ? "on" : ""}" data-act="kind" data-v="breast">${t("breastMilk")}</button><button type="button" class="${fk === "formula" ? "on" : ""}" data-act="kind" data-v="formula">${t("formula")}</button></div><input type="hidden" name="kind" value="${fk}">`;
+    var fk = e && (e.kind === "formula" || e.kind === "direct") ? e.kind : "breast";
+    fields += `<div class="seg"><button type="button" class="${fk === "breast" ? "on" : ""}" data-act="kind" data-v="breast">${t("breastMilk")}</button><button type="button" class="${fk === "formula" ? "on" : ""}" data-act="kind" data-v="formula">${t("formula")}</button><button type="button" class="${fk === "direct" ? "on" : ""}" data-act="kind" data-v="direct">${t("directShort")}</button></div><input type="hidden" name="kind" value="${fk}">
+    <div class="field" id="dur-field"${fk === "direct" ? "" : " hidden"}><span>${t("durMin")}</span>
+      <input class="input" name="min" type="number" inputmode="numeric" min="1" max="120" step="1" placeholder="0" value="${e && e.min ? esc(e.min) : ""}" aria-label="${t("durMin")}">
+      <div class="amts">${[5, 10, 15, 20, 30].map((m) => `<button type="button" class="chip" data-act="dur" data-v="${m}">${m}</button>`).join("")}</div>
+      <div class="seg" style="margin:14px 0 0">${["l", "r", "b"].map((s) => `<button type="button" class="${e && e.side === s ? "on" : ""}" data-act="side" data-v="${s}">${t("side_" + s)}</button>`).join("")}</div><input type="hidden" name="side" value="${e && e.side ? esc(e.side) : ""}">
+    </div>`;
   }
   if (type === "feed" || type === "pump") {
     const amts = amtChips(type, type === "feed" ? [30, 45, 60, 90, 120] : [60, 100, 150, 200]);
-    fields += `<div class="field"><span>${t("amountMl")}</span>
-      <input class="input" name="ml" type="number" inputmode="numeric" min="1" max="1000" step="1" required placeholder="0" value="${e ? esc(e.ml) : last ? esc(last.ml) : ""}" aria-label="${t("amountMl")}">
+    const isD = type === "feed" && fk === "direct";
+    fields += `<div class="field"><span id="ml-label">${isD ? t("estMlLabel") : t("amountMl")}</span>
+      <input class="input" name="ml" type="number" inputmode="numeric" min="1" max="1000" step="1"${isD ? "" : " required"} placeholder="0" value="${e ? esc(e.ml || "") : last ? esc(last.ml) : ""}" aria-label="${t("amountMl")}">
       <div class="amts">${sug ? `<button type="button" class="chip sug" data-act="amt" data-v="${sug}">${t("suggested", { n: sug })}</button>` : ""}${amts.map((a) => `<button type="button" class="chip" data-act="amt" data-v="${a}">${a}</button>`).join("")}</div>${type === "feed" ? `<div class="hint" id="budget-hint"></div>` : ""}</div>`;
   }
   if (type === "feed") {
@@ -848,7 +868,17 @@ function doSave(f) {
   const editId = f.dataset.edit || "";
   const log = { type, ts };
   if (!editId) log.by = myName();
-  if (type === "feed") { log.kind = fd.get("kind") === "formula" ? "formula" : "breast"; log.ml = Number(fd.get("ml")); }
+  if (type === "feed") {
+    const k = fd.get("kind");
+    log.kind = k === "formula" ? "formula" : k === "direct" ? "direct" : "breast";
+    const ml = Number(fd.get("ml")) || 0;
+    if (log.kind === "direct") {
+      const mn = Number(fd.get("min")) || 0, sd = String(fd.get("side") || "");
+      if (!mn && !ml) { f.elements.min.focus(); toast(t("needDur"), 3500, null, "warn"); return; }
+      if (editId) { log.min = mn; log.side = ["l", "r", "b"].includes(sd) ? sd : ""; log.ml = ml; }
+      else { if (mn) log.min = mn; if (["l", "r", "b"].includes(sd)) log.side = sd; if (ml) log.ml = ml; }
+    } else log.ml = ml;
+  }
   if (type === "feed") { if (editId) log.vitd = !!fd.get("vitd"); else if (fd.get("vitd")) log.vitd = true; }
   if (type === "pump") log.ml = Number(fd.get("ml"));
   if (type === "temp") log.c = Number(fd.get("c"));
@@ -867,7 +897,7 @@ function doSave(f) {
   let msg = t("saved"), ms = 2400, kind = "";
   if (type === "feed") {
     const info = limitInfo();
-    if (info) {
+    if (info && log.ml) {
       const left = info.limit - usedOn(ts, editId) - log.ml; // computed before this entry is added
       ms = 6000;
       if (left < 0) { msg = t("savedOver", { n: -left }); kind = "warn"; ms = 9000; }
@@ -918,7 +948,23 @@ document.addEventListener("click", (e) => {
     case "close": closeSheet(); break;
     case "kind": {
       el.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === el));
-      $("#sheet-form input[name=kind]").value = v; break;
+      $("#sheet-form input[name=kind]").value = v;
+      const df = $("#dur-field");
+      if (df) {
+        const d = v === "direct";
+        df.hidden = !d;
+        $("#sheet-form input[name=ml]").required = !d;
+        $("#ml-label").textContent = t(d ? "estMlLabel" : "amountMl");
+        updateBudgetHint();
+      }
+      break;
+    }
+    case "dur": $("#sheet-form input[name=min]").value = v; break;
+    case "side": {
+      const on = !el.classList.contains("on");
+      el.parentElement.querySelectorAll("button").forEach((b) => b.classList.remove("on"));
+      el.classList.toggle("on", on);
+      $("#sheet-form input[name=side]").value = on ? v : ""; break;
     }
     case "ago": {
       const i = $("#sheet-form input[name=when]");

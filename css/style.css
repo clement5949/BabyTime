@@ -94,6 +94,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .k-spray { background: var(--spray-t); color: var(--spray); }
 .k-diaper { background: var(--diaper-t); color: var(--diaper); }
 .k-vitd { background: var(--vitd-t); color: var(--vitd); }
+[hidden] { display: none !important; }
 .item.static { cursor: default; }
 .hintpill { color: var(--muted); font-size: 13px; text-align: right; max-width: 38%; }
 .pill.ok { background: var(--vitd-t); color: var(--vitd); font-weight: 700; }
